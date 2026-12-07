@@ -1,0 +1,337 @@
+<header class="topbar">
+  <div class="container topbar-inner">
+    <div class="brand">
+      <img src="logo-dataclean.svg" alt="Logo DataClean" class="brand-logo" />
+      <div>
+        <div class="brand-name font-display">DataClean</div>
+        <div class="brand-sub font-mono">Python · FastAPI · Pandas · Scikit-learn</div>
+      </div>
+    </div>
+    <a [href]="api.docsUrl" target="_blank" rel="noopener noreferrer" class="swagger-link font-mono">
+      API Docs (Swagger)
+    </a>
+  </div>
+</header>
+
+<main class="container main-content">
+  <!-- PASO 1: CARGA DE ARCHIVO + EXPLICACION CLARA -->
+  <section class="panel hero-panel">
+    <div class="ingest-grid">
+      <div class="intro-col">
+        <span class="step-tag font-mono">PLATAFORMA DE CALIDAD DE DATOS</span>
+        <h1 class="title font-display">Limpiá, auditá y analizá tus datasets en segundos.</h1>
+        <p class="subtitle">
+          DataClean procesa archivos <strong>CSV</strong> y <strong>Excel</strong> en un servidor Python para preparar tus datos antes de llevarlos a Excel, Power BI o modelos de Machine Learning.
+        </p>
+
+        <ol class="how-list">
+          <li><strong>1. Diagnóstico automático:</strong> Detecta valores nulos, filas duplicadas y outliers (IQR / Z-Score) con un puntaje de calidad.</li>
+          <li><strong>2. Limpieza configurable:</strong> Elegís si eliminar o imputar nulos (media, mediana o moda), filtrar atípicos y descargar el CSV limpio.</li>
+          <li><strong>3. Visualización y predicción:</strong> Genera histogramas interactivos y entrena una Regresión Lineal (R², MAE, RMSE) con Scikit-learn.</li>
+        </ol>
+      </div>
+
+      <label
+        class="upload-box"
+        [class.dragging]="arrastrando()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)"
+      >
+        <input type="file" accept=".csv,.xlsx,.xls" (change)="onArchivoSeleccionado($event)" hidden />
+        <div class="upload-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" x2="12" y1="3" y2="15"></line>
+          </svg>
+        </div>
+        <span class="upload-title">Arrastrá tu archivo acá o hacé clic para buscar</span>
+        <span class="upload-hint font-mono">Formatos: .csv, .xlsx, .xls · Separador automático (, o ;)</span>
+        <span class="upload-cta">Seleccionar archivo</span>
+      </label>
+    </div>
+
+    @if (cargando()) {
+      <div class="banner info">Analizando estructura y calidad del archivo con Pandas y SciPy...</div>
+    }
+    @if (errorMensaje()) {
+      <div class="banner error">{{ errorMensaje() }}</div>
+    }
+  </section>
+
+  @if (vistaActual(); as actual) {
+    <!-- PASO 2: DIAGNOSTICO, LIMPIEZA Y TABLAS -->
+    <section class="panel">
+      <div class="panel-head row-between">
+        <div>
+          <span class="step-tag font-mono">01 · DIAGNÓSTICO &amp; LIMPIEZA</span>
+          <h2 class="section-title font-display">{{ actual.dataset }}</h2>
+        </div>
+
+        @if (resultadoLimpieza()) {
+          <button type="button" class="btn-download" (click)="descargarCsvLimpio()">
+            Descargar CSV limpio (Excel)
+          </button>
+        }
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card highlight">
+          <span class="kpi-label font-mono">PUNTAJE DE CALIDAD</span>
+          <span class="kpi-value font-display">{{ actual.resumen.puntaje_calidad }}%</span>
+          @if (resultadoLimpieza(); as limp) {
+            <span class="kpi-delta font-mono">+{{ limp.cambios.mejora_calidad }} pts de mejora</span>
+          }
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label font-mono">FILAS × COLUMNAS</span>
+          <span class="kpi-value font-display">{{ actual.resumen.filas }} × {{ actual.resumen.columnas }}</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label font-mono">VALORES NULOS</span>
+          <span class="kpi-value font-display" [class.ok]="actual.resumen.total_nulos === 0" [class.warn]="actual.resumen.total_nulos > 0">
+            {{ actual.resumen.total_nulos }}
+          </span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label font-mono">DUPLICADOS</span>
+          <span class="kpi-value font-display" [class.ok]="actual.resumen.filas_duplicadas === 0" [class.warn]="actual.resumen.filas_duplicadas > 0">
+            {{ actual.resumen.filas_duplicadas }}
+          </span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label font-mono">OUTLIERS (IQR / Z)</span>
+          <span class="kpi-value font-display" [class.ok]="actual.resumen.outliers_iqr === 0" [class.warn]="actual.resumen.outliers_iqr > 0">
+            {{ actual.resumen.outliers_iqr }} / {{ actual.resumen.outliers_zscore }}
+          </span>
+        </div>
+      </div>
+
+      <div class="clean-controls">
+        <label class="control-group checkbox-group">
+          <input type="checkbox" [(ngModel)]="eliminarDuplicados" />
+          <span>Eliminar filas duplicadas</span>
+        </label>
+
+        <div class="control-group">
+          <label class="font-mono">TRATAMIENTO DE NULOS</label>
+          <select [(ngModel)]="estrategiaNulos">
+            <option value="mediana">Imputar con Mediana (recomendado)</option>
+            <option value="media">Imputar con Media</option>
+            <option value="moda">Imputar con Moda</option>
+            <option value="eliminar">Eliminar filas con nulos</option>
+            <option value="mantener">Mantener sin cambios</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label class="font-mono">TRATAMIENTO DE OUTLIERS</label>
+          <select [(ngModel)]="estrategiaOutliers">
+            <option value="iqr">Filtrar por IQR (Rango Intercuartílico)</option>
+            <option value="zscore">Filtrar por Z-Score (|Z| &gt; 3)</option>
+            <option value="mantener">Mantener outliers</option>
+          </select>
+        </div>
+
+        <button type="button" class="btn-primary" (click)="aplicarLimpieza()" [disabled]="cargandoLimpieza()">
+          {{ cargandoLimpieza() ? 'Limpiando...' : 'Aplicar limpieza' }}
+        </button>
+      </div>
+
+      @if (resultadoLimpieza(); as limp) {
+        <div class="banner success font-mono">
+          Limpieza aplicada: {{ limp.cambios.duplicados_eliminados }} duplicados removidos ·
+          {{ limp.cambios.outliers_eliminados }} filas atípicas filtradas ·
+          {{ limp.cambios.nulos_resueltos }} valores nulos resueltos.
+        </div>
+      }
+
+      <div class="tab-bar">
+        <button type="button" class="tab-btn" [class.active]="pestanaTabla() === 'auditoria'" (click)="pestanaTabla.set('auditoria')">
+          Resumen por columna
+        </button>
+        <button type="button" class="tab-btn" [class.active]="pestanaTabla() === 'datos'" (click)="pestanaTabla.set('datos')">
+          Vista previa de filas (primeras {{ actual.vista_previa.length }})
+        </button>
+      </div>
+
+      @if (pestanaTabla() === 'auditoria') {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Columna</th>
+                <th>Tipo</th>
+                <th>Nulos</th>
+                <th>Media</th>
+                <th>Mediana</th>
+                <th>Min / Max</th>
+                <th>Outliers (IQR)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (col of actual.columnas; track col.nombre) {
+                <tr>
+                  <td class="font-mono"><strong>{{ col.nombre }}</strong></td>
+                  <td><span class="type-pill font-mono">{{ col.tipo }}</span></td>
+                  <td [class.warn]="col.nulos > 0">{{ col.nulos }} ({{ col.porcentaje_nulos }}%)</td>
+                  <td class="font-mono">{{ col.media !== null ? (col.media | number:'1.0-2') : '—' }}</td>
+                  <td class="font-mono">{{ col.mediana !== null ? (col.mediana | number:'1.0-2') : '—' }}</td>
+                  <td class="font-mono">
+                    {{ col.min !== null ? (col.min | number:'1.0-1') + ' / ' + (col.max | number:'1.0-1') : '—' }}
+                  </td>
+                  <td [class.warn]="col.outliers_iqr > 0">{{ col.outliers_iqr }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                @for (col of nombresColumnas(); track col) {
+                  <th class="font-mono">{{ col }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (fila of actual.vista_previa; track $index; let i = $index) {
+                <tr>
+                  <td class="font-mono muted">{{ i + 1 }}</td>
+                  @for (col of nombresColumnas(); track col) {
+                    <td class="font-mono">
+                      @if (fila[col] === null || fila[col] === undefined) {
+                        <span class="null-badge">null</span>
+                      } @else {
+                        {{ fila[col] }}
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <!-- PASO 3: HISTOGRAMA -->
+    <section class="panel">
+      <div class="panel-head row-between">
+        <div>
+          <span class="step-tag font-mono">02 · DISTRIBUCIÓN (CHART.JS)</span>
+          <h2 class="section-title font-display">Histograma de variables numéricas</h2>
+        </div>
+
+        <div class="col-selector">
+          @for (col of actual.columnas_numericas; track col) {
+            <button
+              type="button"
+              class="pill-btn font-mono"
+              [class.active]="columnaHistograma() === col"
+              (click)="seleccionarColumnaHistograma(col)"
+            >
+              {{ col }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <canvas #histCanvas></canvas>
+      </div>
+    </section>
+
+    <!-- PASO 4: REGRESION LINEAL -->
+    @if (actual.columnas_numericas.length >= 2) {
+      <section class="panel">
+        <div class="panel-head">
+          <span class="step-tag font-mono">03 · MODELADO PREDICTIVO (SCIKIT-LEARN)</span>
+          <h2 class="section-title font-display">Regresión Lineal Múltiple y Predicción en Vivo</h2>
+          <p class="subtitle">Elegí qué variable numérica predecir (Y) y qué variables predictoras usar (X). División 70% entrenamiento / 30% prueba.</p>
+        </div>
+
+        <div class="ml-config">
+          <div class="control-group">
+            <label class="font-mono">VARIABLE OBJETIVO (Y)</label>
+            <select [(ngModel)]="targetY" (ngModelChange)="onCambioTarget()">
+              @for (col of actual.columnas_numericas; track col) {
+                <option [value]="col">{{ col }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="font-mono">VARIABLES PREDICTORAS (X)</label>
+            <div class="features-list">
+              @for (col of actual.columnas_numericas; track col) {
+                @if (col !== targetY) {
+                  <button
+                    type="button"
+                    class="pill-btn font-mono"
+                    [class.active]="esFeatureActiva(col)"
+                    (click)="toggleFeature(col)"
+                  >
+                    {{ col }}
+                  </button>
+                }
+              }
+            </div>
+          </div>
+
+          <button type="button" class="btn-primary" (click)="entrenarModelo()" [disabled]="cargandoMl()">
+            {{ cargandoMl() ? 'Entrenando...' : 'Entrenar modelo' }}
+          </button>
+        </div>
+
+        @if (resultadoMl(); as ml) {
+          <div class="ml-results">
+            <div class="kpi-grid three-cols">
+              <div class="kpi-card highlight">
+                <span class="kpi-label font-mono">R² (EXPLICACIÓN)</span>
+                <span class="kpi-value font-display">{{ ml.metricas.r2 }}</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label font-mono">MAE (ERROR MEDIO)</span>
+                <span class="kpi-value font-display">{{ ml.metricas.mae | number:'1.0-2' }}</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label font-mono">RMSE</span>
+                <span class="kpi-value font-display">{{ ml.metricas.rmse | number:'1.0-2' }}</span>
+              </div>
+            </div>
+
+            <div class="chart-box">
+              <canvas #mlCanvas></canvas>
+            </div>
+
+            <div class="predict-box">
+              <h3 class="predict-title font-display">Probar predicción en vivo para {{ ml.target }}</h3>
+              <div class="predict-inputs">
+                @for (feat of ml.features; track feat) {
+                  <div class="control-group">
+                    <label class="font-mono">{{ feat }}</label>
+                    <input type="number" step="any" [(ngModel)]="valoresPrediccion[feat]" />
+                  </div>
+                }
+                <button type="button" class="btn-primary" (click)="ejecutarPrediccion()">
+                  Predecir
+                </button>
+              </div>
+
+              @if (prediccionResultado(); as pred) {
+                <div class="banner success font-mono">
+                  Predicción estimada de {{ pred.target }}: <strong>{{ pred.prediccion | number:'1.0-2' }}</strong>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    }
+  }
+</main>

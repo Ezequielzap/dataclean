@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#0f172a"/>
+  <rect x="2" y="2" width="60" height="60" rx="12" stroke="#14b8a6" stroke-width="2" stroke-opacity="0.45"/>
+  <!-- Embudo / filtro geometrico de datos -->
+  <path d="M14 17H50L37 33V46L27 50V33L14 17Z" fill="#14b8a6" fill-opacity="0.18" stroke="#14b8a6" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Barras limpias de datos arriba del filtro -->
+  <rect x="21" y="21" width="22" height="3" rx="1.5" fill="#f8fafc"/>
+  <rect x="25" y="27" width="14" height="3" rx="1.5" fill="#5eead4"/>
+  <!-- Destello minimalista de limpieza -->
+  <path d="M47 36L48.6 40.4L53 42L48.6 43.6L47 48L45.4 43.6L41 42L45.4 40.4L47 36Z" fill="#f8fafc"/>
+</svg>
