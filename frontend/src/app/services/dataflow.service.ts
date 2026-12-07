@@ -95,7 +95,7 @@ export class DataflowService {
   // En local apunta a FastAPI (puerto 8000); cuando lo subamos a Render cambiamos la URL de produccion
   private readonly API_URL = isDevMode()
     ? 'http://localhost:8000'
-    : 'https://dataclean-backend.onrender.com';
+    : 'https://dataclean-backend-61u0.onrender.com';
 
   readonly docsUrl = `${this.API_URL}/docs`;
 
